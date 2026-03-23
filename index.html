@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>5x5 Tic-Tac-Toe</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --panel: #0d0d1a;
+      --border: #1a1a3a;
+      --x-color: #00f0ff;
+      --o-color: #ff00aa;
+      --x-glow: 0 0 10px #00f0ff, 0 0 30px #00f0ff88, 0 0 60px #00f0ff44;
+      --o-glow: 0 0 10px #ff00aa, 0 0 30px #ff00aa88, 0 0 60px #ff00aa44;
+      --cell-size: 100px;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      font-family: 'Orbitron', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Scanline overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 240, 255, 0.015) 2px,
+        rgba(0, 240, 255, 0.015) 4px
+      );
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    /* Ambient background glow */
+    body::after {
+      content: '';
+      position: fixed;
+      width: 600px;
+      height: 600px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(0,240,255,0.04) 0%, transparent 70%);
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    h1 {
+      font-size: 2rem;
+      font-weight: 900;
+      letter-spacing: 6px;
+      color: #fff;
+      text-shadow: 0 0 10px #00f0ff, 0 0 40px #00f0ff88;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+    }
+
+    .subtitle {
+      font-size: 0.6rem;
+      letter-spacing: 4px;
+      color: #444;
+      margin-bottom: 30px;
+      text-transform: uppercase;
+    }
+
+    /* Turn indicator */
+    .turn-display {
+      font-size: 0.75rem;
+      letter-spacing: 3px;
+      padding: 8px 24px;
+      border-radius: 4px;
+      margin-bottom: 24px;
+      text-transform: uppercase;
+      transition: all 0.3s ease;
+      border: 1px solid;
+    }
+
+    .turn-display.x-turn {
+      color: var(--x-color);
+      border-color: var(--x-color);
+      box-shadow: var(--x-glow);
+      animation: pulsex 1.5s ease-in-out infinite;
+    }
+
+    .turn-display.o-turn {
+      color: var(--o-color);
+      border-color: var(--o-color);
+      box-shadow: var(--o-glow);
+      animation: pulseo 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulsex {
+      0%, 100% { box-shadow: 0 0 8px #00f0ff, 0 0 20px #00f0ff66; }
+      50% { box-shadow: 0 0 15px #00f0ff, 0 0 40px #00f0ffaa, 0 0 80px #00f0ff44; }
+    }
+
+    @keyframes pulseo {
+      0%, 100% { box-shadow: 0 0 8px #ff00aa, 0 0 20px #ff00aa66; }
+      50% { box-shadow: 0 0 15px #ff00aa, 0 0 40px #ff00aaaa, 0 0 80px #ff00aa44; }
+    }
+
+    /* Board */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(5, var(--cell-size));
+      grid-template-rows: repeat(5, var(--cell-size));
+      gap: 4px;
+      background: #0a0a1f;
+      border: 1px solid #1a1a3a;
+      padding: 4px;
+      box-shadow: 0 0 40px rgba(0, 240, 255, 0.1), inset 0 0 40px rgba(0,0,0,0.5);
+      border-radius: 6px;
+    }
+
+    .cell {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.2rem;
+      font-weight: 900;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+      position: relative;
+      user-select: none;
+    }
+
+    .cell:hover:not(.taken) {
+      background: #14142a;
+      border-color: #333366;
+      box-shadow: inset 0 0 20px rgba(0, 240, 255, 0.05);
+    }
+
+    .cell.taken { cursor: default; }
+
+    .cell.x {
+      color: var(--x-color);
+      text-shadow: var(--x-glow);
+      border-color: #003344;
+    }
+
+    .cell.o {
+      color: var(--o-color);
+      text-shadow: var(--o-glow);
+      border-color: #440033;
+    }
+
+    .cell.win-x {
+      background: rgba(0, 240, 255, 0.08);
+      border-color: var(--x-color);
+      animation: winflash-x 0.6s ease-in-out infinite alternate;
+    }
+
+    .cell.win-o {
+      background: rgba(255, 0, 170, 0.08);
+      border-color: var(--o-color);
+      animation: winflash-o 0.6s ease-in-out infinite alternate;
+    }
+
+    @keyframes winflash-x {
+      from { box-shadow: 0 0 10px #00f0ff66, inset 0 0 10px rgba(0,240,255,0.1); }
+      to   { box-shadow: 0 0 30px #00f0ffaa, inset 0 0 25px rgba(0,240,255,0.2); }
+    }
+
+    @keyframes winflash-o {
+      from { box-shadow: 0 0 10px #ff00aa66, inset 0 0 10px rgba(255,0,170,0.1); }
+      to   { box-shadow: 0 0 30px #ff00aaaa, inset 0 0 25px rgba(255,0,170,0.2); }
+    }
+
+    /* Overlay */
+    .overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      z-index: 50;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+
+    .overlay.show { display: flex; }
+
+    .overlay-title {
+      font-size: 3rem;
+      font-weight: 900;
+      letter-spacing: 6px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+      animation: fadeup 0.5s ease both;
+    }
+
+    .overlay-title.x-win {
+      color: var(--x-color);
+      text-shadow: var(--x-glow);
+    }
+
+    .overlay-title.o-win {
+      color: var(--o-color);
+      text-shadow: var(--o-glow);
+    }
+
+    .overlay-title.draw {
+      color: #aaa;
+      text-shadow: 0 0 20px #aaa;
+    }
+
+    .overlay-sub {
+      font-size: 0.7rem;
+      letter-spacing: 4px;
+      color: #555;
+      margin-bottom: 40px;
+      animation: fadeup 0.5s 0.1s ease both;
+    }
+
+    .btn-play-again {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      padding: 14px 40px;
+      background: transparent;
+      border: 1px solid #00f0ff;
+      color: #00f0ff;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: all 0.2s;
+      animation: fadeup 0.5s 0.2s ease both;
+    }
+
+    .btn-play-again:hover {
+      background: rgba(0, 240, 255, 0.1);
+      box-shadow: var(--x-glow);
+    }
+
+    @keyframes fadeup {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Score */
+    .scores {
+      display: flex;
+      gap: 40px;
+      margin-top: 24px;
+    }
+
+    .score-box {
+      text-align: center;
+    }
+
+    .score-label {
+      font-size: 0.55rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .score-label.x { color: var(--x-color); }
+    .score-label.o { color: var(--o-color); }
+
+    .score-val {
+      font-size: 1.4rem;
+      font-weight: 700;
+    }
+
+    .score-val.x { color: var(--x-color); text-shadow: var(--x-glow); }
+    .score-val.o { color: var(--o-color); text-shadow: var(--o-glow); }
+  </style>
+</head>
+<body>
+
+  <h1>Tic-Tac-Toe</h1>
+  <p class="subtitle">5 &times; 5 &mdash; 4 in a row to win</p>
+
+  <div class="turn-display x-turn" id="turnDisplay">Player X — Your Move</div>
+
+  <div class="board" id="board"></div>
+
+  <div class="scores">
+    <div class="score-box">
+      <div class="score-label x">Player X</div>
+      <div class="score-val x" id="scoreX">0</div>
+    </div>
+    <div class="score-box">
+      <div class="score-label o">Player O</div>
+      <div class="score-val o" id="scoreO">0</div>
+    </div>
+  </div>
+
+  <!-- Win/Draw overlay -->
+  <div class="overlay" id="overlay">
+    <div class="overlay-title" id="overlayTitle"></div>
+    <div class="overlay-sub" id="overlaySub"></div>
+    <button class="btn-play-again" id="playAgainBtn">Play Again</button>
+  </div>
+
+  <script>
+    const ROWS = 5, COLS = 5, WIN = 4;
+
+    let board, currentPlayer, gameOver;
+    let scores = { X: 0, O: 0 };
+
+    const boardEl     = document.getElementById('board');
+    const turnDisplay = document.getElementById('turnDisplay');
+    const overlay     = document.getElementById('overlay');
+    const overlayTitle= document.getElementById('overlayTitle');
+    const overlaySub  = document.getElementById('overlaySub');
+    const scoreX      = document.getElementById('scoreX');
+    const scoreO      = document.getElementById('scoreO');
+
+    document.getElementById('playAgainBtn').addEventListener('click', init);
+
+    function init() {
+      board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+      currentPlayer = 'X';
+      gameOver = false;
+      overlay.classList.remove('show');
+      renderBoard();
+      updateTurnDisplay();
+    }
+
+    function renderBoard() {
+      boardEl.innerHTML = '';
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          cell.dataset.r = r;
+          cell.dataset.c = c;
+          cell.addEventListener('click', onCellClick);
+          boardEl.appendChild(cell);
+        }
+      }
+    }
+
+    function onCellClick(e) {
+      if (gameOver) return;
+      const r = +e.currentTarget.dataset.r;
+      const c = +e.currentTarget.dataset.c;
+      if (board[r][c]) return;
+
+      board[r][c] = currentPlayer;
+      const cell = e.currentTarget;
+      cell.textContent = currentPlayer;
+      cell.classList.add('taken', currentPlayer.toLowerCase());
+
+      const winCells = checkWin(r, c);
+      if (winCells) {
+        gameOver = true;
+        highlightWin(winCells, currentPlayer);
+        scores[currentPlayer]++;
+        updateScores();
+        setTimeout(() => showOverlay('win', currentPlayer), 600);
+        return;
+      }
+
+      if (isDraw()) {
+        gameOver = true;
+        setTimeout(() => showOverlay('draw'), 400);
+        return;
+      }
+
+      currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+      updateTurnDisplay();
+    }
+
+    function checkWin(r, c) {
+      const player = board[r][c];
+      const directions = [[0,1],[1,0],[1,1],[1,-1]];
+
+      for (const [dr, dc] of directions) {
+        let cells = [[r, c]];
+
+        for (let step = 1; step < WIN; step++) {
+          const nr = r + dr * step, nc = c + dc * step;
+          if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS || board[nr][nc] !== player) break;
+          cells.push([nr, nc]);
+        }
+        for (let step = 1; step < WIN; step++) {
+          const nr = r - dr * step, nc = c - dc * step;
+          if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS || board[nr][nc] !== player) break;
+          cells.push([nr, nc]);
+        }
+
+        if (cells.length >= WIN) return cells;
+      }
+      return null;
+    }
+
+    function isDraw() {
+      return board.every(row => row.every(cell => cell !== null));
+    }
+
+    function highlightWin(cells, player) {
+      cells.forEach(([r, c]) => {
+        const idx = r * COLS + c;
+        const cell = boardEl.children[idx];
+        cell.classList.add(player === 'X' ? 'win-x' : 'win-o');
+      });
+    }
+
+    function updateTurnDisplay() {
+      turnDisplay.textContent = `Player ${currentPlayer} — Your Move`;
+      turnDisplay.className = 'turn-display ' + (currentPlayer === 'X' ? 'x-turn' : 'o-turn');
+    }
+
+    function showOverlay(type, player) {
+      overlay.classList.add('show');
+      overlayTitle.className = 'overlay-title';
+
+      if (type === 'win') {
+        overlayTitle.textContent = `Player ${player} Wins`;
+        overlayTitle.classList.add(player === 'X' ? 'x-win' : 'o-win');
+        overlaySub.textContent = 'Victory achieved — 4 in a row';
+      } else {
+        overlayTitle.textContent = 'Draw';
+        overlayTitle.classList.add('draw');
+        overlaySub.textContent = 'No winner — the grid is full';
+      }
+    }
+
+    function updateScores() {
+      scoreX.textContent = scores.X;
+      scoreO.textContent = scores.O;
+    }
+
+    init();
+  </script>
+</body>
+</html>
